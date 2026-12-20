@@ -323,7 +323,7 @@ export class ActionComponent implements OnInit {
     if (increaseAutoLockTimeout) {
       const settings = this.settingsService.values;
 
-      if (settings) {
+      if (settings && this.suggestedAutoLockTimeoutMinutes > settings.autoTimeout) {
         settings.autoTimeout = this.suggestedAutoLockTimeoutMinutes;
         await this.settingsService.save();
         await this.walletManager.resetTimer();

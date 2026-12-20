@@ -3,8 +3,8 @@ import { MessageService } from './message.service';
 import { NetworkLoader } from './network-loader';
 import { Network } from './networks';
 import { StorageService } from './storage.service';
-import { WalletStore } from './store';
-import * as browser from 'webextension-polyfill';
+import { SettingStore, WalletStore } from './store';
+import { AUTO_TIMEOUT, MINUTE } from '../app/shared/constants';
 
 export class SharedManager {
   /** Contains the master seed for unlocked wallets. This object should never be persisted and only exists in memory. */
@@ -55,61 +55,22 @@ export class SharedManager {
   }
 
   async checkLockTimeout() {
-    if (this.storage.runtime.isExtension) {
-      const storage = browser.storage as any;
+    // Read the same setting as the UI, even after a service worker restart.
+    const settings = new SettingStore();
+    await settings.load();
+    const active = await this.storage.get('active', true);
+    // Older versions saved minutes as a string from a text input.
+    const timeoutMs = Number(settings.get().autoTimeout ?? AUTO_TIMEOUT) * MINUTE;
+    const elapsed = Date.now() - Date.parse(active);
 
-      // Get both "active" (Date) and timeout (number of minutes) from local settings.
-      const { active, timeout } = await browser.storage.local.get(['active', 'timeout']) as any;
-
-      // Reset storage if there is no 'active' state data.
-      if (!active) {
-        await storage.session.remove(['keys']);
-        // await storage.session.clear(); // Might be dramatic to clear to whole session storage?
-        console.log('There are no active value, session storage is cleared.');
-      } else {
-        // Parse the active date.
-        const timeoutDate = new Date(active);
-
-        // The reset date is current date minus the timeout.
-        var resetDate = new Date(new Date().valueOf() - timeout);
-
-        // Check of the timeout has been reached and clear if it has.
-        if (resetDate > timeoutDate) {
-          await storage.session.remove(['keys']);
-
-          this.message.send(this.message.createMessage('timeout', {}, 'background'));
-
-          return true;
-        }
-      }
-
-      return false;
-    } else {
-      const { active } = JSON.parse(globalThis.localStorage.getItem('active'));
-      const { timeout } = JSON.parse(globalThis.localStorage.getItem('timeout'));
-
-      // Reset storage if there is no 'active' state data.
-      if (!active) {
-        // In the browser, the keys are ONLY in session, we should not persist permanently!
-        globalThis.sessionStorage.removeItem('keys');
-      } else {
-        // Parse the active date.
-        const timeoutDate = new Date(active);
-
-        // The reset date is current date minus the timeout.
-        var resetDate = new Date(new Date().valueOf() - timeout);
-
-        // Check of the timeout has been reached and clear if it has.
-        if (resetDate > timeoutDate) {
-          globalThis.sessionStorage.removeItem('keys');
-
-          this.message.send(this.message.createMessage('timeout', {}, 'background'));
-
-          return true;
-        }
-      }
-
+    if (Number.isFinite(timeoutMs) && elapsed < timeoutMs) {
       return false;
     }
+
+    await this.storage.removeSession('keys');
+    if (active) {
+      this.message.send(this.message.createMessage('timeout', {}, 'background'));
+    }
+    return true;
   }
 }

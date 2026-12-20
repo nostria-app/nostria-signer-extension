@@ -27,7 +27,7 @@
   
   <mat-form-field class="input-full-width" appearance="outline">
     <mat-label>{{ 'Settings.AutoLockTimer' | translate }}</mat-label>
-    <input matInput [(ngModel)]="settings.autoTimeout" required>
+    <input matInput type="number" min="0" step="any" [ngModel]="settingsService.values?.autoTimeout ?? settings.autoTimeout" #autoLock="ngModel" required>
     <mat-hint>{{ 'Settings.AutoLockTimerHint' | translate }}</mat-hint>
   </mat-form-field>
 
@@ -56,7 +56,7 @@
 
   <br><br>
 
-  <button class="signup-button" mat-flat-button color="primary" (click)="save()">{{ 'Settings.Save' | translate
+  <button class="signup-button" mat-flat-button color="primary" [disabled]="autoLock.invalid" (click)="save(autoLock.value)">{{ 'Settings.Save' | translate
     }}</button>
 
   <br><br>

@@ -31,7 +31,7 @@ export class SettingsComponent {
     private logger: LoggerService,
     private walletManager: WalletManager,
     private communication: CommunicationService,
-    private settingsService: SettingsService,
+    public settingsService: SettingsService,
     private settingStore: SettingStore,
     private runtime: RuntimeService,
     private location: Location
@@ -68,7 +68,8 @@ export class SettingsComponent {
     }
   }
 
-  async save() {
+  async save(autoTimeout: number) {
+    this.settings.autoTimeout = Number(autoTimeout);
     this.logger.debug('SAVING', this.settings);
 
     await this.settingsService.replace(this.settings);

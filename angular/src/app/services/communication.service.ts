@@ -54,6 +54,13 @@ export class CommunicationService {
 
     // TODO: Handle these messages internally when running outside of extension context.
     if (this.runtime.isExtension) {
+      // Keep long-lived tabs and the side panel in sync with changes made in a popup.
+      browser.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes['setting']?.newValue) {
+          this.ngZone.run(() => this.settings.update());
+        }
+      });
+
       browser.runtime.onMessage.addListener((message: any, sender: browser.Runtime.MessageSender): Promise<any> | void => {
         // Skip messages this UI instance should not handle. Returning undefined
         // (instead of a Promise) tells the browser this listener will NOT send a

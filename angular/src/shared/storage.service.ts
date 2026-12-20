@@ -1,65 +1,41 @@
-import { RuntimeService } from "./runtime.service";
 import * as browser from 'webextension-polyfill';
+import { RuntimeService } from './runtime.service';
 
-// This service is primarily only used for "active" and "timeout" keys.
+// Last activity is persisted, unlocked wallet keys are session-only.
 export class StorageService {
+  constructor(public runtime: RuntimeService) {}
 
-    constructor(public runtime: RuntimeService) {
+  private extensionArea(persisted: boolean): browser.Storage.StorageArea {
+    // The installed polyfill types predate MV3 session storage.
+    const storage = browser.storage as typeof browser.storage & { session: browser.Storage.StorageArea };
+    return persisted ? storage.local : storage.session;
+  }
+
+  async set(key: string, value: unknown, persisted: boolean) {
+    if (this.runtime.isExtension) {
+      await this.extensionArea(persisted).set({ [key]: value });
+    } else {
+      const area = persisted ? globalThis.localStorage : globalThis.sessionStorage;
+      area.setItem(key, JSON.stringify({ [key]: value }));
+    }
+  }
+
+  async get(key: string, persisted: boolean) {
+    if (this.runtime.isExtension) {
+      const items = await this.extensionArea(persisted).get([key]);
+      return items[key];
     }
 
-    async set(key: string, value: any, persisted: boolean) {
-        // console.log(`SET: ${key} PERSISTED: ${persisted}`);
-        if (this.runtime.isExtension) {
-            if (persisted) {
-                await browser.storage.local.set({ [key]: value });
-            } else {
-                const storage = browser.storage as any;
-                await storage.session.set({ [key]: value });
-            }
-        } else {
-            if (persisted) {
-                globalThis.localStorage.setItem(key, JSON.stringify({ [key]: value }));
-            } else {
-                // "sessionStorage is similar to localStorage ; the difference is that while data in localStorage doesn't expire, 
-                // data in sessionStorage is cleared when the page session ends."
-                globalThis.sessionStorage.setItem(key, JSON.stringify({ [key]: value }));
-            }
-        }
+    const area = persisted ? globalThis.localStorage : globalThis.sessionStorage;
+    const item = area.getItem(key);
+    return item == null ? null : JSON.parse(item)[key];
+  }
+
+  async removeSession(key: string) {
+    if (this.runtime.isExtension) {
+      await this.extensionArea(false).remove(key);
+    } else {
+      globalThis.sessionStorage.removeItem(key);
     }
-
-    async get(key: string, persisted: boolean) {
-        // console.log(`GET: ${key} PERSISTED: ${persisted}`);
-        if (this.runtime.isExtension) {
-            if (persisted) {
-                let { keys } = await browser.storage.local.get([key]) as any;
-                return keys;
-            } else {
-                const storage = browser.storage as any;
-                let { keys } = await storage.session.get([key]);
-                return keys;
-            }
-        } else {
-            if (persisted) {
-                // "sessionStorage is similar to localStorage ; the difference is that while data in localStorage doesn't expire, 
-                // data in sessionStorage is cleared when the page session ends."
-                const item = globalThis.localStorage.getItem(key);
-
-                if (item == null) {
-                    return null;
-                } else {
-                    return JSON.parse(item)[key];
-                }
-            } else {
-                // "sessionStorage is similar to localStorage ; the difference is that while data in localStorage doesn't expire, 
-                // data in sessionStorage is cleared when the page session ends."
-                const item = globalThis.sessionStorage.getItem(key);
-
-                if (item == null) {
-                    return null;
-                } else {
-                    return JSON.parse(item)[key];
-                }
-            }
-        }
-    }
+  }
 }

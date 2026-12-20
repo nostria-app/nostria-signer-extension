@@ -2,7 +2,6 @@
 import { HDKey } from '@scure/bip32';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { Account, Address, CoinSelectionInput, CoinSelectionOutput, CoinSelectionResult, Wallet } from '../../shared';
-import { MINUTE } from '../shared/constants';
 import { Psbt } from '@blockcore/blockcore-js';
 import { Injectable } from '@angular/core';
 import { LoggerService } from './logger.service';
@@ -521,12 +520,8 @@ export class WalletManager {
       return;
     }
 
-    this.logger.debug('User was active, reset lock timer:', this.settings.values.autoTimeout * MINUTE);
-    await this.storage.set('timeout', this.settings.values.autoTimeout * MINUTE, true);
-    // await globalThis.chrome.storage.local.set({ 'timeout': this.settings.values.autoTimeout * MINUTE });
-
-    // Set the active date from startup.
-    // await globalThis.chrome.storage.local.set({ 'active': new Date().toJSON() });
+    // An older tab or side panel may still have a previous timeout in memory.
+    // Navigation records activity only. The lock check reads the saved setting.
     await this.storage.set('active', new Date().toJSON(), true);
   }
 
